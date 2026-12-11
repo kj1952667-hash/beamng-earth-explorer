@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#111820">
+  <title>BEAMNG.EARTH | Geospatial Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+  <style>
+    :root{color-scheme:dark;--bg:#111820;--panel:#141d27f5;--border:#354657;--text:#f1f5f8;--muted:#aab8c5;--blue:#247bb8;--green:#42b883}
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
+    button,input,select{font:inherit}button{padding:10px;border:1px solid var(--border);border-radius:8px;color:white;background:#253443;touch-action:manipulation}button:active,button.active{background:#3b6582}button:disabled{opacity:.5}
+    #map{position:absolute;inset:0}.maplibregl-ctrl-attrib{font-size:10px}
+    #mapNotice{display:none;position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,calc(100vw - 32px));padding:16px;background:#111820ee;border:1px solid var(--border);border-radius:10px;text-align:center;line-height:1.5}
+    #topbar{position:absolute;z-index:5;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+    #brand,#menuButton{pointer-events:auto;background:#111820ed;border:1px solid var(--border);border-radius:9px;padding:11px}#brand{font-weight:bold;letter-spacing:.3px}#menuButton{margin-left:auto}
+    #panel{position:absolute;z-index:10;top:62px;bottom:12px;left:10px;width:min(370px,calc(100vw - 20px));padding:13px;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--border);border-radius:12px;transition:transform .2s}
+    #panel.closed{transform:translateX(-115%);pointer-events:none}.section{padding:12px 0;border-bottom:1px solid var(--border)}.section h2{font-size:14px;margin:0 0 9px}.section h2 small{color:var(--green);font-size:10px;font-weight:normal}
+    .small{color:var(--muted);font-size:12px;line-height:1.45}.status{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}.error{color:#ff8585}.good{color:var(--green)}
+    input,select{width:100%;padding:10px;color:white;background:#101820;border:1px solid var(--border);border-radius:8px}.row{display:flex;gap:7px;margin:7px 0}.row>*{flex:1;min-width:0}.primary{background:var(--blue)}
+    .readout{padding:8px;margin-top:8px;background:#0d141b;border:1px solid #293847;border-radius:8px;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+    .layer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px}.pill{font-size:10px;color:#b9c7d3;border:1px solid var(--border);border-radius:20px;padding:3px 7px;white-space:nowrap}
+    #camera{position:absolute;z-index:4;right:12px;bottom:18px;display:grid;gap:6px}#camera button{min-width:46px;height:44px;background:#141d27ed}
+    #modelInfo{position:absolute;z-index:4;left:12px;bottom:14px;max-width:60%;padding:8px;background:#0f161de8;border-radius:7px;font-size:11px;pointer-events:none}
+    #movement{position:absolute;z-index:4;left:12px;bottom:58px;display:none;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,46px);gap:4px;touch-action:none}
+    #movement.visible{display:grid}#movement button{padding:4px;background:#141d27ed;user-select:none;-webkit-user-select:none}#moveForward{grid-column:2}#moveLeft{grid-column:1;grid-row:2}#moveBack{grid-column:2;grid-row:2}#moveRight{grid-column:3;grid-row:2}
+    #weatherTint,#nightTint,#seasonTint{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0}
+    #weatherTint.rain{opacity:.15;background:repeating-linear-gradient(110deg,transparent 0 22px,#c9d9e855 23px 24px,transparent 25px 42px);animation:rain .45s linear infinite}
+    #weatherTint.snow{opacity:.45;background-image:radial-gradient(#fff 1px,transparent 2px),radial-gradient(#fff 1px,transparent 2px);background-size:50px 50px,80px 80px;background-position:0 0,25px 25px;animation:snow 6s linear infinite}
+    #weatherTint.fog{opacity:.34;background:linear-gradient(180deg,#c7d0d855,#c7d0d822 55%,transparent)}
+    #nightTint{background:#07142c;transition:opacity .5s}#seasonTint{transition:background .3s}
+    @keyframes rain{to{background-position:0 42px}}@keyframes snow{to{background-position:0 160px,25px 190px}}
+    @media(max-width:600px){#panel{width:min(340px,calc(100vw - 20px))}.maplibregl-ctrl-bottom-right{bottom:4px}#modelInfo{max-width:55%}}
+    #offlineCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+  </style>
+</head>
+<body>
+  <div id="map" aria-label="Interactive geospatial map"></div>
+  <div id="mapNotice">The map library did not load. Check your internet connection and allow MapLibre CDN access.</div>
+  <div id="weatherTint"></div><div id="seasonTint"></div><div id="nightTint"></div>
+  <div id="topbar"><div id="brand">BEAMNG.EARTH</div><button id="menuButton" aria-label="Toggle menu">☰ Menu</button></div>
+  <aside id="panel">
+    <div class="section"><h2>Earth Explorer <small>DATA-DRIVEN PROTOTYPE</small></h2><div class="small">Explore satellite imagery, terrain, roads and building footprints.</div></div>
+    <div class="section"><h2>Find a place</h2>
+      <form id="searchForm" class="row"><input id="searchInput" aria-label="Search a place" placeholder="Place, address or coordinates"><button class="primary" type="submit">Search</button></form>
+      <div class="row"><button id="locate">Use my location</button><button id="savePlace">Save this place</button></div>
+      <div id="searchStatus" class="status">Search uses OpenStreetMap Nominatim.</div>
+    </div>
+    <div class="section"><h2>World coordinates</h2>
+      <label class="small" for="coordinateMode">Coordinate display</label>
+      <select id="coordinateMode"><option value="wgs84">WGS84 latitude / longitude</option><option value="ecef">ECEF (metres)</option><option value="enu">Local ENU (metres)</option></select>
+      <button id="setEnuOrigin" style="width:100%;margin-top:7px">Set ENU origin at map centre</button>
+      <div id="coordinates" class="readout">Waiting for map...</div>
+      <div id="elevation" class="status">Elevation: enable terrain to query ground height.</div>
+    </div>
+    <div class="section"><h2>Terrain & imagery</h2>
+      <div class="row"><button class="primary" id="terrainOn">Enable real terrain</button><button id="terrainOff">Flatten terrain</button></div>
+      <div id="terrainStatus" class="status">Terrain tiles: AWS Terrain Tiles.</div>
+      <div class="layer">Satellite imagery <span class="pill">Esri World Imagery</span></div>
+      <div class="layer">Ground elevation <span class="pill">DEM, metres</span></div>
+    </div>
+    <div class="section"><h2>Mapped features</h2>
+      <div class="row"><button id="buildingsToggle" class="primary">Hide buildings</button><button id="roadsToggle" class="primary">Hide roads</button></div>
+      <div class="layer">Buildings <span class="pill">OpenFreeMap / OSM</span></div>
+      <div class="layer">Road geometry <span class="pill">OpenStreetMap</span></div>
+      <div id="dataStatus" class="status">Building detail appears at close zoom.</div>
+    </div>
+    <div class="section"><h2>Movement</h2>
+      <label class="small" for="movementMode">Navigation mode</label>
+      <select id="movementMode"><option value="explore">Map explore</option><option value="walk">First-person walking</option></select>
+      <div class="row"><button id="runToggle">Run: off</button><button id="crouchToggle">Crouch: off</button></div>
+      <div id="movementStatus" class="status">Choose a mode; use WASD or arrow keys on desktop.</div>
+      <div id="collisionStatus" class="small">Walking uses mapped building footprints as simple obstacles.</div>
+    </div>
+    <div class="section"><h2>Weather & time</h2>
+      <label class="small" for="weatherMode">Weather</label>
+      <select id="weatherMode"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="fog">Fog</option></select>
+      <label class="small" for="timeOfDay">Lighting</label>
+      <select id="timeOfDay"><option value="day">Day</option><option value="night">Night</option></select>
+      <label class="small" for="seasonMode">Season tint</label>
+      <select id="seasonMode"><option value="none">Default</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select>
+    </div>
+    <div class="section"><h2>Saved places</h2><div id="savedPlaces" class="status">No places saved yet.</div></div>
+  </aside>
+  <div id="movement" aria-label="Movement controls"><button id="moveForward">▲</button><button id="moveLeft">◀</button><button id="moveBack">▼</button><button id="moveRight">▶</button></div>
+  <div id="camera"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="view2d">2D</button><button id="view3d">3D</button><button id="rotate" aria-label="Rotate map">↻</button></div>
+  <div id="modelInfo">WGS84 explorer | loading map data...</div>
+  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+  <script>
+    "use strict";
+    const $=id=>document.getElementById(id);
+    const MAP_START=[-2.72,52.06];
+    const A=6378137,F=1/298.257223563,E2=F*(2-F);
+    let map,terrainEnabled=false,buildingsVisible=true,roadsVisible=true,runEnabled=false,crouchEnabled=false;
+    let movementMode="explore",saved=[],keys=new Set(),motionTimer=null,lastMotion=0;
+    let enuOrigin={lon:MAP_START[0],lat:MAP_START[1],height:0};
+    let marker;
+
+    function geodeticToECEF(lon,lat,height=0){
+      const phi=lat*Math.PI/180,lambda=lon*Math.PI/180,s=Math.sin(phi),c=Math.cos(phi);
+      const n=A/Math.sqrt(1-E2*s*s);
+      return[(n+height)*c*Math.cos(lambda),(n+height)*c*Math.sin(lambda),(n*(1-E2)+height)*s];
+    }
+    function ecefToGeodetic(x,y,z){
+      const lon=Math.atan2(y,x),p=Math.hypot(x,y);
+      let lat=Math.atan2(z,p*(1-E2)),height=0;
+      for(let i=0;i<8;i++){
+        const s=Math.sin(lat),n=A/Math.sqrt(1-E2*s*s);
+        height=p/Math.max(Math.cos(lat),1e-12)-n;
+        lat=Math.atan2(z,p*(1-E2*n/(n+height)));
+      }
+      return[lon*180/Math.PI,lat*180/Math.PI,height];
+    }
+    function terrainHeight(lngLat){
+      if(!map||!terrainEnabled)return 0;
+      try{return map.queryTerrainElevation(lngLat,{exaggerated:false})||0}catch{return 0}
+    }
+    function toENU(lon,lat,height,originLon,originLat,originHeight=0){
+      const [x,y,z]=geodeticToECEF(lon,lat,height),[x0,y0,z0]=geodeticToECEF(originLon,originLat,originHeight);
+      const dx=x-x0,dy=y-y0,dz=z-z0,l=originLon*Math.PI/180,p=originLat*Math.PI/180;
+      return[-Math.sin(l)*dx+Math.cos(l)*dy,-Math.sin(p)*Math.cos(l)*dx-Math.sin(p)*Math.sin(l)*dy+Math.cos(p)*dz,Math.cos(p)*Math.cos(l)*dx+Math.cos(p)*Math.sin(l)*dy+Math.sin(p)*dz];
+    }
+    function enuToECEF(east,north,lon,lat,height=0){
+      const [x0,y0,z0]=geodeticToECEF(lon,lat,height),l=lon*Math.PI/180,p=lat*Math.PI/180;
+      return[x0-Math.sin(l)*east-Math.sin(p)*Math.cos(l)*north,y0+Math.cos(l)*east-Math.sin(p)*Math.sin(l)*north,z0+Math.cos(p)*north];
+    }
+    function updateCoordinates(lngLat=map.getCenter()){
+      const lon=lngLat.lng,lat=lngLat.lat,h=terrainHeight(lngLat),mode=$("coordinateMode").value;
+      if(mode==="ecef"){
+        const [x,y,z]=geodeticToECEF(lon,lat,h);
+        $("coordinates").textContent=`ECEF X ${x.toFixed(2)} m\nY ${y.toFixed(2)} m\nZ ${z.toFixed(2)} m`;
+      }else if(mode==="enu"){
+        const [e,n,u]=toENU(lon,lat,h,enuOrigin.lon,enuOrigin.lat,enuOrigin.height);
+        $("coordinates").textContent=`Local origin ${enuOrigin.lat.toFixed(6)}, ${enuOrigin.lon.toFixed(6)}\nEast ${e.toFixed(2)} m | North ${n.toFixed(2)} m\nUp ${u.toFixed(2)} m`;
+      }else{$("coordinates").textContent=`Latitude ${lat.toFixed(7)}°\nLongitude ${lon.toFixed(7)}°`}
+      $("elevation").textContent=terrainEnabled?`Ground elevation: ${h.toFixed(1)} m above mean sea level (DEM estimate)`:"Elevation: enable terrain to query ground height.";
+      if(marker)marker.setLngLat(lngLat);
+    }
+    function status(id,text,type=""){const el=$(id);el.textContent=text;el.className="status "+type}
+    function setLayerVisibility(id,visible){if(map&&map.getLayer(id))map.setLayoutProperty(id,"visibility",visible?"visible":"none")}
+
+    function installVectorLayers(){
+      map.addSource("osm",{type:"vector",url:"https://tiles.openfreemap.org/planet",attribution:"© OpenStreetMap contributors · OpenFreeMap"});
+      map.addLayer({id:"osm-water",type:"fill",source:"osm","source-layer":"water",paint:{"fill-color":"#2c829c","fill-opacity":.72}});
+      map.addLayer({id:"osm-waterway",type:"line",source:"osm","source-layer":"waterway",paint:{"line-color":"#3da6c2","line-width":["interpolate",["linear"],["zoom"],7,.5,14,2.4]}});
+      map.addLayer({id:"osm-roads",type:"line",source:"osm","source-layer":"transportation",filter:["in",["get","class"],["literal",["motorway","trunk","primary","secondary","tertiary","minor","service","track","path"]]],paint:{"line-color":["match",["get","class"],"motorway","#f4a45f","trunk","#f0b77a","primary","#ead19b","secondary","#eee2bd","tertiary","#efe9d5","#dfddcf"],"line-width":["interpolate",["linear"],["zoom"],8,.35,14,1.8,18,5],"line-opacity":.9}});
+      map.addLayer({id:"osm-buildings",type:"fill-extrusion",source:"osm","source-layer":"building",minzoom:13,paint:{
+        "fill-extrusion-color":["match",["get","building"],"house","#c6b7a5","apartments","#aaa9a3","residential","#c6b7a5","industrial","#858b91","commercial","#a6a49d","church","#b7aa91","school","#b5ad9e","#b9b5ad"],
+        "fill-extrusion-height":["interpolate",["linear"],["zoom"],13,0,15,["coalesce",["to-number",["get","render_height"]],["to-number",["get","height"]],["*",["coalesce",["to-number",["get","building:levels"]],["to-number",["get","building_levels"]],3],3],8]],
+        "fill-extrusion-base":["coalesce",["to-number",["get","render_min_height"]],["to-number",["get","min_height"]],0],"fill-extrusion-opacity":.96,"fill-extrusion-vertical-gradient":true
+      }});
+    }
+
+    function initOfflineMap(){
+      $("mapNotice").style.display="none";
+      const canvas=document.createElement("canvas");canvas.id="offlineCanvas";$("map").appendChild(canvas);
+      const ctx=canvas.getContext("2d");
+      let center={lng:MAP_START[0],lat:MAP_START[1]},zoom=13,bearing=0,pitch=55;
+      let dragging=false,lastX=0,lastY=0;
+      function resize(){const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=canvas.clientWidth*dpr;canvas.height=canvas.clientHeight*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+      function road(x,y,w,c){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.clientHeight);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.clientWidth,y);ctx.stroke()}
+      function draw(){
+        const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.pow(2,zoom-10);
+        ctx.fillStyle="#9baa86";ctx.fillRect(0,0,w,h);
+        ctx.fillStyle="#6f9c62";
+        for(let i=-20;i<30;i++){const x=((i*97-center.lng*scale*2)%w+w)%w;ctx.beginPath();ctx.ellipse(x,((i*73-center.lat*scale*2)%h+h)%h,42*scale/12,24*scale/12,0,0,Math.PI*2);ctx.fill()}
+        ctx.fillStyle="#b0b99f";
+        for(let i=-10;i<20;i++){const x=(w/2+(i*170-center.lng*scale*1.2)%(w+300)),y=(h/2+(i*131-center.lat*scale)%(h+260));ctx.fillRect(x,y,36*scale/12,22*scale/12)}
+        ctx.strokeStyle="#6f6f62";ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(-100,h*.58);ctx.lineTo(w+100,h*.42);ctx.stroke();
+        ctx.strokeStyle="#d7d0a3";ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(-100,h*.58);ctx.lineTo(w+100,h*.42);ctx.stroke();
+        road(w*.32,h*.35,10,"#77756d");road(w*.68,h*.68,7,"#77756d");road(w*.48,h*.82,5,"#77756d");
+        ctx.fillStyle="#1a2b22";ctx.font="600 18px Arial";ctx.fillText("BEAMNG.EARTH",18,34);
+        ctx.fillStyle="#f4f1df";ctx.font="12px Arial";ctx.fillText("Offline demo terrain",18,54);
+        ctx.fillStyle="#42b883";ctx.beginPath();ctx.arc(w/2,h/2,7,0,Math.PI*2);ctx.fill();
+      }
+      map={
+        getCenter:()=>({...center}),getZoom:()=>zoom,getBearing:()=>bearing,
+        zoomIn:()=>{zoom=Math.min(21,zoom+1);draw()},zoomOut:()=>{zoom=Math.max(2,zoom-1);draw()},
+        easeTo:o=>{if(o.center)center={lng:o.center[0],lat:o.center[1]};if(o.zoom)zoom=o.zoom;if(o.pitch)pitch=o.pitch;if(o.bearing!==undefined)bearing=o.bearing;draw()},
+        flyTo:o=>{if(o.center)center={lng:o.center[0],lat:o.center[1]};if(o.zoom)zoom=o.zoom;if(o.pitch)pitch=o.pitch;draw()},
+        project:lngLat=>({x:canvas.clientWidth/2+(lngLat[0]-center.lng)*120000/zoom,y:canvas.clientHeight/2+(lngLat[1]-center.lat)*120000/zoom}),
+        getSource:()=>null,setTerrain:()=>{},getLayer:()=>null,setLayoutProperty:()=>{},queryRenderedFeatures:()=>[],
+        queryTerrainElevation:()=>0
+      };
+      marker={setLngLat:o=>{center={lng:o.lng===undefined?o[0]:o.lng,lat:o.lat===undefined?o[1]:o.lat};draw()}};
+      canvas.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);canvas.style.cursor="grabbing"});
+      canvas.addEventListener("pointermove",e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;center.lng-=dx/400000*zoom;center.lat+=dy/400000*zoom;draw();updateCoordinates(center)});
+      canvas.addEventListener("pointerup",()=>{dragging=false;canvas.style.cursor="grab"});
+      canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(2,Math.min(21,zoom+(e.deltaY<0?1:-1)));draw()},{passive:false});
+      window.addEventListener("resize",resize);resize();
+      status("dataStatus","Offline map mode active. External map services are unavailable.","good");
+      $("modelInfo").textContent="Offline terrain demo";
+      updateCoordinates(center);
+    }
+
+    function initMap(){
+      if(typeof maplibregl==="undefined"){
+        initOfflineMap();return;
+      }
+      map=new maplibregl.Map({container:"map",center:MAP_START,zoom:13,pitch:55,bearing:0,maxZoom:21,style:{version:8,sources:{satellite:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,attribution:"Imagery © Esri"}},layers:[{id:"satellite",type:"raster",source:"satellite"}]}});
+      map.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
+      map.on("load",()=>{try{installVectorLayers()}catch(e){status("dataStatus","Vector setup failed: "+e.message,"error")}updateCoordinates();$("modelInfo").textContent="WGS84 map | public terrain & OSM data";status("dataStatus","Satellite imagery and vector data are loading.","good")});
+      map.on("moveend",()=>updateCoordinates());map.on("zoomend",()=>updateCoordinates());
+      map.on("click",e=>{marker.setLngLat(e.lngLat);map.easeTo({center:e.lngLat,duration:350});status("searchStatus",`Selected ${e.lngLat.lat.toFixed(6)}, ${e.lngLat.lng.toFixed(6)} (WGS84)`,"good")});
+      map.on("error",e=>{if(e.error)console.warn("Map data error:",e.error.message||e.error)});
+      marker=new maplibregl.Marker({color:"#42b883"}).setLngLat(MAP_START).addTo(map);
+    }
+
+    async function searchPlace(event){
+      event.preventDefault();const query=$("searchInput").value.trim();if(!query)return;
+      status("searchStatus","Searching OpenStreetMap…");
+      try{
+        const url="https://nominatim.openstreetmap.org/search?"+new URLSearchParams({q:query,format:"jsonv2",limit:"1"});
+        const response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw new Error(`HTTP ${response.status}`);
+        const results=await response.json();if(!results.length)throw new Error("No matching place found");
+        const place=results[0],center=[Number(place.lon),Number(place.lat)];
+        map.flyTo({center,zoom:17,pitch:58,duration:1400});marker.setLngLat(center);
+        status("searchStatus",`${place.display_name} · ${Number(place.lat).toFixed(6)}, ${Number(place.lon).toFixed(6)}`,"good");
+      }catch(e){status("searchStatus","Search failed: "+e.message,"error")}
+    }
+    function locateMe(){
+      if(!navigator.geolocation){status("searchStatus","Location is not supported.","error");return}
+      status("searchStatus","Waiting for location permission…");
+      navigator.geolocation.getCurrentPosition(pos=>{const center=[pos.coords.longitude,pos.coords.latitude];map.flyTo({center,zoom:18,pitch:60,duration:1200});marker.setLngLat(center);status("searchStatus",`Your location · accuracy ±${Math.round(pos.coords.accuracy)} m`,"good")},err=>status("searchStatus","Location unavailable: "+err.message,"error"),{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
+    }
+    function setTerrain(enabled){
+      try{
+        if(enabled){
+          if(!map.getSource("dem"))map.addSource("dem",{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],tileSize:256,encoding:"terrarium",maxzoom:15,attribution:"Elevation © AWS Terrain Tiles"});
+          map.setTerrain({source:"dem",exaggeration:1});terrainEnabled=true;status("terrainStatus","Terrain enabled from AWS Terrain Tiles.","good");
+        }else{map.setTerrain(null);terrainEnabled=false;status("terrainStatus","Terrain disabled; map is flat.","")}
+        updateCoordinates();
+      }catch(e){status("terrainStatus","Could not change terrain: "+e.message,"error")}
+    }
+    function saveCurrentPlace(){
+      const center=map.getCenter(),place={name=$("searchInput").value.trim()||"Saved place",lat:center.lat,lon:center.lng};
+      saved.push(place);try{localStorage.setItem("beamng-saved-places",JSON.stringify(saved))}catch(e){status("searchStatus","Could not save place: "+e.message,"error");return}renderSaved();
+    }
+    function renderSaved(){
+      if(!saved.length){$("savedPlaces").textContent="No places saved yet.";return}
+      $("savedPlaces").replaceChildren(...saved.map(place=>{
+        const button=document.createElement("button");button.style.cssText="display:block;width:100%;text-align:left;margin:5px 0;font-size:12px";
+        button.textContent=`${place.name} · ${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`;
+        button.addEventListener("click",()=>map.flyTo({center:[place.lon,place.lat],zoom:17,pitch:55,duration:1000}));
+        return button;
+      }));
+    }
+    function setMovementMode(mode){
+      movementMode=mode;$("movement").classList.toggle("visible",mode!=="explore");
+      $("movementStatus").textContent=mode==="walk"?"Walking: WASD/arrows move, Shift runs, C crouches.":"Map exploration enabled.";
+      map.easeTo(mode==="walk"?{zoom:19,pitch:crouchEnabled?62:78,duration:600}:{pitch:45,duration:600});
+    }
+    function advanceENU(east,north){
+      const c=map.getCenter(),h=terrainHeight(c),[x,y,z]=enuToECEF(east,north,c.lng,c.lat,h),[lon,lat]=ecefToGeodetic(x,y,z);
+      if(!canOccupy(lon,lat)){status("collisionStatus","Movement blocked by a mapped building footprint.","error");return}
+      status("collisionStatus","No mapped building collision at this location.","");map.jumpTo({center:[lon,lat]});
+    }
+    function canOccupy(lon,lat){
+      if(!map.getLayer("osm-buildings")||map.getZoom()<13)return true;
+      try{return map.queryRenderedFeatures(map.project([lon,lat]),{layers:["osm-buildings"]}).length===0}catch{return true}
+    }
+    function moveStep(dt){
+      if(!map||movementMode==="explore")return;
+      const forward=keys.has("w")||keys.has("arrowup")||keys.has("moveForward"),back=keys.has("s")||keys.has("arrowdown")||keys.has("moveBack");
+      const left=keys.has("a")||keys.has("arrowleft")||keys.has("moveLeft"),right=keys.has("d")||keys.has("arrowright")||keys.has("moveRight");
+      const speed=(runEnabled?4.2:1.4)*(crouchEnabled?.45:1);
+      if(left)advanceENU(-speed*dt,0);if(right)advanceENU(speed*dt,0);if(forward)advanceENU(0,speed*dt);if(back)advanceENU(0,-speed*dt);
+    }
+    function startMovement(){
+      if(motionTimer)return;lastMotion=performance.now();motionTimer=setInterval(()=>{const now=performance.now(),dt=Math.min(.08,(now-lastMotion)/1000);lastMotion=now;moveStep(dt)},40);
+    }
+    function bindHold(id,key){const el=$(id),down=e=>{e.preventDefault();keys.add(key);el.classList.add("active");startMovement()},up=e=>{e.preventDefault();keys.delete(key);el.classList.remove("active")};el.addEventListener("pointerdown",down);["pointerup","pointercancel","pointerleave"].forEach(name=>el.addEventListener(name,up))}
+
+    function initControls(){
+      $("menuButton").onclick=()=>$("panel").classList.toggle("closed");
+      $("searchForm").addEventListener("submit",searchPlace);$("locate").onclick=locateMe;$("savePlace").onclick=saveCurrentPlace;
+      $("coordinateMode").onchange=()=>updateCoordinates();
+      $("setEnuOrigin").onclick=()=>{const c=map.getCenter();enuOrigin={lon:c.lng,lat:c.lat,height:terrainHeight(c)};updateCoordinates();status("searchStatus","Local ENU origin set at the current map centre.","good")};
+      $("terrainOn").onclick=()=>setTerrain(true);$("terrainOff").onclick=()=>setTerrain(false);
+      $("buildingsToggle").onclick=()=>{buildingsVisible=!buildingsVisible;setLayerVisibility("osm-buildings",buildingsVisible);$("buildingsToggle").textContent=buildingsVisible?"Hide buildings":"Show buildings"};
+      $("roadsToggle").onclick=()=>{roadsVisible=!roadsVisible;setLayerVisibility("osm-roads",roadsVisible);$("roadsToggle").textContent=roadsVisible?"Hide roads":"Show roads"};
+      $("movementMode").onchange=e=>setMovementMode(e.target.value);
+      $("runToggle").onclick=()=>{runEnabled=!runEnabled;$("runToggle").textContent="Run: "+(runEnabled?"on":"off")};
+      $("crouchToggle").onclick=()=>{crouchEnabled=!crouchEnabled;$("crouchToggle").textContent="Crouch: "+(crouchEnabled?"on":"off");if(movementMode==="walk")map.easeTo({pitch:crouchEnabled?62:78,duration:300})};
+      $("weatherMode").onchange=e=>$("weatherTint").className=e.target.value==="clear"?"":e.target.value;
+      $("timeOfDay").onchange=e=>$("nightTint").style.opacity=e.target.value==="night"?".48":"0";
+      $("seasonMode").onchange=e=>$("seasonTint").style.background={spring:"rgba(83,170,90,.08)",summer:"rgba(246,204,86,.08)",autumn:"rgba(184,92,32,.14)",winter:"rgba(195,218,237,.18)",none:"transparent"}[e.target.value];
+      $("zoomIn").onclick=()=>map.zoomIn();$("zoomOut").onclick=()=>map.zoomOut();
+      $("view2d").onclick=()=>map.easeTo({pitch:0,bearing:0,duration:600});$("view3d").onclick=()=>map.easeTo({pitch:65,duration:600});
+      $("rotate").onclick=()=>map.easeTo({bearing:map.getBearing()+90,duration:600});
+      bindHold("moveForward","moveForward");bindHold("moveBack","moveBack");bindHold("moveLeft","moveLeft");bindHold("moveRight","moveRight");
+      window.addEventListener("keydown",e=>{const key=e.key.toLowerCase();if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift","c"].includes(key)){if(!["INPUT","SELECT"].includes(document.activeElement.tagName))e.preventDefault();if(key==="shift")runEnabled=true;else if(key==="c")crouchEnabled=!crouchEnabled;else keys.add(key);startMovement()}});
+      window.addEventListener("keyup",e=>{const key=e.key.toLowerCase();keys.delete(key);if(key==="shift")runEnabled=false});window.addEventListener("blur",()=>keys.clear());
+      try{saved=JSON.parse(localStorage.getItem("beamng-saved-places")||"[]");if(!Array.isArray(saved))saved=[]}catch{saved=[]}renderSaved();
+    }
+    initControls();initMap();
+  </script>
+</body>
+</html>
