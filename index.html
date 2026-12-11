@@ -12,7 +12,7 @@
     button,input,select{font:inherit}button{padding:10px;border:1px solid var(--border);border-radius:8px;color:white;background:#253443;touch-action:manipulation}button:active,button.active{background:#3b6582}button:disabled{opacity:.5}
     #map{position:absolute;inset:0}.maplibregl-ctrl-attrib{font-size:10px}
     #mapNotice{display:none;position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,calc(100vw - 32px));padding:16px;background:#111820ee;border:1px solid var(--border);border-radius:10px;text-align:center;line-height:1.5}
-    #topbar{position:absolute;z-index:5;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+    #topbar{position:absolute;z-index:5;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:auto}
     #brand,#menuButton{pointer-events:auto;background:#111820ed;border:1px solid var(--border);border-radius:9px;padding:11px}#brand{font-weight:bold;letter-spacing:.3px}#menuButton{margin-left:auto}
     #panel{position:absolute;z-index:10;top:62px;bottom:12px;left:10px;width:min(370px,calc(100vw - 20px));padding:13px;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--border);border-radius:12px;transition:transform .2s}
     #panel.closed{transform:translateX(-115%);pointer-events:none}.section{padding:12px 0;border-bottom:1px solid var(--border)}.section h2{font-size:14px;margin:0 0 9px}.section h2 small{color:var(--green);font-size:10px;font-weight:normal}
@@ -233,7 +233,7 @@
       }catch(e){status("terrainStatus","Could not change terrain: "+e.message,"error")}
     }
     function saveCurrentPlace(){
-      const center=map.getCenter(),place={name=$("searchInput").value.trim()||"Saved place",lat:center.lat,lon:center.lng};
+      const center=map.getCenter(),place={name:$("searchInput").value.trim()||"Saved place",lat:center.lat,lon:center.lng};
       saved.push(place);try{localStorage.setItem("beamng-saved-places",JSON.stringify(saved))}catch(e){status("searchStatus","Could not save place: "+e.message,"error");return}renderSaved();
     }
     function renderSaved(){
