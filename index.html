@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <meta name="theme-color" content="#111820">
   <title>BEAMNG.EARTH | Geospatial Explorer</title>
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="./vendor/maplibre-gl.css">
   <style>
     :root{color-scheme:dark;--bg:#111820;--panel:#141d27f5;--border:#354657;--text:#f1f5f8;--muted:#aab8c5;--blue:#247bb8;--green:#42b883}
     *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
@@ -90,7 +90,7 @@
   <div id="reticle" aria-hidden="true"></div>
   <div id="camera"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="view2d">2D</button><button id="view3d">3D</button><button id="rotate" aria-label="Rotate map">↻</button></div>
   <div id="modelInfo">WGS84 explorer | loading map data...</div>
-  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+  <script src="./vendor/maplibre-gl.js"></script>
   <script>
     "use strict";
     const $=id=>document.getElementById(id);
@@ -174,10 +174,15 @@
 
     function initMap(){
       if(typeof maplibregl==="undefined"){
-        showMapUnavailable("Map library could not load from either CDN. Allow unpkg.com and cdn.jsdelivr.net, then reload.");return;
+        showMapUnavailable("The locally hosted map library and CDN fallback could not load. Check your connection, then reload.");return;
       }
-      map=new maplibregl.Map({container:"map",center:MAP_START,zoom:20.5,pitch:84,bearing:0,maxZoom:21,maxPitch:85,style:{version:8,sources:{satellite:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,attribution:"Imagery © Esri"}},layers:[{id:"satellite",type:"raster",source:"satellite"}]}});
+      map=new maplibregl.Map({
+        container:"map",center:MAP_START,zoom:20.5,pitch:84,bearing:0,maxZoom:21,maxPitch:85,
+        maxParallelImageRequests:6,maxTileCacheSize:window.matchMedia("(max-width: 600px)").matches?64:192,
+        style:{version:8,sources:{satellite:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,attribution:"Imagery © Esri"}},layers:[{id:"satellite",type:"raster",source:"satellite"}]}
+      });
       map.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
+      let imageryTileErrors=0,roadStyleFallback=false;
       map.on("load",()=>{
         try{
           installVectorLayers();
@@ -192,7 +197,21 @@
       map.on("error",e=>{
         const detail=e.error?.message||"request failed";
         console.warn("Map data error:",detail);
-        status("dataStatus",`Map data request failed (${e.sourceId||"tiles"}): ${detail}. Check your internet connection or try another area.`,"error");
+        if(e.sourceId==="satellite"&&!roadStyleFallback&&++imageryTileErrors>=3){
+          roadStyleFallback=true;
+          terrainEnabled=false;
+          status("dataStatus","Satellite tiles are not responding; switching to the OpenFreeMap street map.","");
+          map.setStyle("https://tiles.openfreemap.org/styles/liberty");
+          map.once("style.load",()=>{
+            try{
+              installVectorLayers();
+              setTerrain(true);
+              status("dataStatus","Satellite imagery failed; showing OpenFreeMap streets and mapped buildings instead.","error");
+            }catch(error){status("dataStatus","Fallback street map failed: "+error.message,"error")}
+          });
+          return;
+        }
+        status("dataStatus",`Map data request failed (${e.sourceId||"tiles"}): ${detail}. Check your connection or try another area.`,"error");
       });
       marker=new maplibregl.Marker({element:createPlayerMarker(),anchor:"bottom"}).setLngLat(MAP_START).addTo(map);
     }
@@ -307,7 +326,7 @@
     if(typeof maplibregl!=="undefined"){
       initMap();
     }else{
-      status("dataStatus","Primary map CDN unavailable; trying a mirror…");
+      status("dataStatus","Local map library unavailable; trying a CDN mirror…");
       const css=document.createElement("link");
       css.rel="stylesheet";css.href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css";
       css.onerror=()=>console.warn("MapLibre stylesheet mirror unavailable");
