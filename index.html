@@ -22,8 +22,12 @@
     .layer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px}.pill{font-size:10px;color:#b9c7d3;border:1px solid var(--border);border-radius:20px;padding:3px 7px;white-space:nowrap}
     #camera{position:absolute;z-index:4;right:12px;bottom:18px;display:grid;gap:6px}#camera button{min-width:46px;height:44px;background:#141d27ed}
     #modelInfo{position:absolute;z-index:4;left:12px;bottom:14px;max-width:60%;padding:8px;background:#0f161de8;border-radius:7px;font-size:11px;pointer-events:none}
-    #movement{position:absolute;z-index:4;left:12px;bottom:58px;display:none;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,54px);gap:6px;touch-action:none}
-    #movement.visible{display:grid}#movement button{padding:4px;background:#141d27ed;user-select:none;-webkit-user-select:none;touch-action:none;font-size:20px}#moveForward{grid-column:2}#moveLeft{grid-column:1;grid-row:2}#moveBack{grid-column:2;grid-row:2}#moveRight{grid-column:3;grid-row:2}
+    #joystickControls{display:none;position:absolute;z-index:4;left:12px;right:12px;bottom:18px;justify-content:space-between;align-items:end;pointer-events:none}
+    #joystickControls[hidden]{display:none!important}
+    .joystick{position:relative;width:132px;height:132px;border:2px solid #d5e0e788;border-radius:50%;background:#10182088;box-shadow:0 2px 12px #0006;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none}
+    .joystick:after{content:"";position:absolute;inset:23%;border:1px solid #ffffff36;border-radius:50%;pointer-events:none}
+    .joystick-thumb{position:absolute;z-index:1;left:50%;top:50%;width:54px;height:54px;border:2px solid #e4f2ee;border-radius:50%;background:#42b883d9;box-shadow:0 2px 8px #0008;transform:translate3d(calc(-50% + var(--stick-x, 0px)),calc(-50% + var(--stick-y, 0px)),0);pointer-events:none}
+    .joystick-label{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);color:#fff;font-size:10px;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
     #weatherTint,#nightTint,#seasonTint{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0}
     #lookSurface{position:absolute;inset:0;z-index:3;touch-action:none;cursor:grab}
     #lookSurface.dragging{cursor:grabbing}
@@ -35,7 +39,7 @@
     #weatherTint.fog{opacity:.34;background:linear-gradient(180deg,#c7d0d855,#c7d0d822 55%,transparent)}
     #nightTint{background:#07142c;transition:opacity .5s}#seasonTint{transition:background .3s}
     @keyframes rain{to{background-position:0 42px}}@keyframes snow{to{background-position:0 160px,25px 190px}}
-    @media(max-width:600px){#panel{width:min(340px,calc(100vw - 20px))}.maplibregl-ctrl-bottom-right{bottom:4px}#modelInfo{max-width:55%;bottom:8px}#movement{display:grid;bottom:68px;left:10px}#camera{bottom:12px;right:10px;gap:5px}#camera button{min-width:50px;height:48px}#menuButton{min-height:48px;min-width:90px}}
+    @media(max-width:600px){#panel{width:min(340px,calc(100vw - 20px))}.maplibregl-ctrl-bottom-right{bottom:4px}#modelInfo{max-width:48%;bottom:155px}#joystickControls{display:flex;bottom:22px;left:12px;right:12px}#joystickControls .joystick{width:min(34vw,132px);height:min(34vw,132px)}#joystickControls .joystick-thumb{width:44px;height:44px}#camera{top:68px;bottom:auto;right:10px;gap:5px}#camera button{min-width:46px;height:44px}#menuButton{min-height:48px;min-width:90px}}
     #offlineCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
   </style>
 </head>
@@ -76,7 +80,7 @@
       <label class="small" for="movementMode">Navigation mode</label>
       <select id="movementMode"><option value="explore">Map explore</option><option value="walk" selected>Street-level walking</option></select>
       <div class="row"><button id="runToggle">Run: off</button><button id="crouchToggle">Crouch: off</button></div>
-      <div id="movementStatus" class="status">Hold the arrows to walk. Drag across the map to turn and look all the way around.</div>
+      <div id="movementStatus" class="status">Phone: left joystick moves, right joystick looks. Keyboard: WASD to move, drag to look.</div>
       <div id="collisionStatus" class="small">Mapped building footprints are simple obstacles where data is available. This is not a full physics or interior simulation.</div>
     </div>
     <div class="section"><h2>Weather & time</h2>
@@ -89,7 +93,10 @@
     </div>
     <div class="section"><h2>Saved places</h2><div id="savedPlaces" class="status">No places saved yet.</div></div>
   </aside>
-  <div id="movement" aria-label="Phone walking controls"><button id="moveForward" aria-label="Walk forward">▲</button><button id="moveLeft" aria-label="Walk left">◀</button><button id="moveBack" aria-label="Walk backward">▼</button><button id="moveRight" aria-label="Walk right">▶</button></div>
+  <div id="joystickControls" aria-label="First-person style phone controls">
+    <div id="moveJoystick" class="joystick" role="application" aria-label="Movement joystick: push to walk"><span class="joystick-thumb"></span><span class="joystick-label">MOVE</span></div>
+    <div id="lookJoystick" class="joystick" role="application" aria-label="Look joystick: push to look around"><span class="joystick-thumb"></span><span class="joystick-label">LOOK</span></div>
+  </div>
   <div id="reticle" aria-hidden="true"></div>
   <div id="camera"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="view2d">2D</button><button id="view3d">3D</button><button id="rotate" aria-label="Rotate map">↻</button></div>
   <div id="modelInfo">WGS84 explorer | loading map data...</div>
@@ -101,6 +108,7 @@
     const A=6378137,F=1/298.257223563,E2=F*(2-F);
     let map,terrainEnabled=false,buildingsVisible=true,roadsVisible=true,runEnabled=false,crouchEnabled=false;
     let movementMode="walk",saved=[],keys=new Set(),motionTimer=null,lastMotion=0;
+    const moveAxis={x:0,y:0},lookAxis={x:0,y:0};
     let enuOrigin={lon:MAP_START[0],lat:MAP_START[1],height:0};
     let marker;
 
@@ -171,7 +179,8 @@
       $("mapNotice").style.display="block";
       $("modelInfo").textContent="Map data unavailable";
       status("dataStatus",message,"error");
-      document.querySelectorAll("#panel button:not(#menuButton):not(#closeMenuButton),#camera button,#movement button").forEach(button=>button.disabled=true);
+      document.querySelectorAll("#panel button:not(#menuButton):not(#closeMenuButton),#camera button").forEach(button=>button.disabled=true);
+      $("joystickControls").hidden=true;
       $("searchInput").disabled=true;
     }
 
@@ -262,8 +271,8 @@
       }));
     }
     function setMovementMode(mode){
-      movementMode=mode;$("movement").classList.toggle("visible",mode!=="explore");
-      $("movementStatus").textContent=mode==="walk"?"Hold the arrows to walk. Drag across the map to turn and look all the way around.":"Map exploration enabled.";
+      movementMode=mode;
+      $("movementStatus").textContent=mode==="walk"?"Left joystick walks; right joystick turns and looks.":"Map exploration enabled.";
       map.easeTo(mode==="walk"?{zoom:19,pitch:crouchEnabled?72:82,duration:600}:{pitch:45,duration:600});
     }
     function advanceENU(east,north){
@@ -277,20 +286,31 @@
     }
     function moveStep(dt){
       if(!map)return;
-      const forward=keys.has("w")||keys.has("arrowup")||keys.has("moveForward"),back=keys.has("s")||keys.has("arrowdown")||keys.has("moveBack");
-      const left=keys.has("a")||keys.has("arrowleft")||keys.has("moveLeft"),right=keys.has("d")||keys.has("arrowright")||keys.has("moveRight");
+      const forward=keys.has("w")||keys.has("arrowup"),back=keys.has("s")||keys.has("arrowdown");
+      const left=keys.has("a")||keys.has("arrowleft"),right=keys.has("d")||keys.has("arrowright");
+      let moveX=moveAxis.x+(right?1:0)-(left?1:0);
+      let moveY=-moveAxis.y+(forward?1:0)-(back?1:0);
+      const magnitude=Math.hypot(moveX,moveY);
+      if(magnitude>1){moveX/=magnitude;moveY/=magnitude}
+      const lookX=lookAxis.x+(keys.has("e")?1:0)-(keys.has("q")?1:0);
+      const lookY=lookAxis.y;
+      if(lookX||lookY){
+        map.jumpTo({
+          bearing:map.getBearing()+lookX*110*dt,
+          pitch:Math.max(35,Math.min(85,map.getPitch()+lookY*65*dt))
+        });
+      }
       const speed=(runEnabled?4.2:1.4)*(crouchEnabled?.45:1);
       if(movementMode==="explore"){
-        const east=(right?1:0)-(left?1:0),north=(forward?1:0)-(back?1:0);
-        if(east||north){
+        if(moveX||moveY){
           const c=map.getCenter(),scale=speed*dt/111320;
-          map.jumpTo({center:[c.lng+east*scale/Math.max(.15,Math.cos(c.lat*Math.PI/180)),c.lat+north*scale]});
+          map.jumpTo({center:[c.lng+moveX*scale/Math.max(.15,Math.cos(c.lat*Math.PI/180)),c.lat+moveY*scale]});
         }
         return;
       }
       const bearing=map.getBearing()*Math.PI/180;
-      const east=(forward?Math.sin(bearing):0)+(back?-Math.sin(bearing):0)+(right?Math.cos(bearing):0)+(left?-Math.cos(bearing):0);
-      const north=(forward?Math.cos(bearing):0)+(back?-Math.cos(bearing):0)+(right?-Math.sin(bearing):0)+(left?Math.sin(bearing):0);
+      const east=moveY*Math.sin(bearing)+moveX*Math.cos(bearing);
+      const north=moveY*Math.cos(bearing)-moveX*Math.sin(bearing);
       if(east||north)advanceENU(east*speed*dt,north*speed*dt);
       const center=map.getCenter();
       $("modelInfo").textContent=`Walking · ${runEnabled?"4.2":crouchEnabled?"0.6":"1.4"} m/s · ${center.lat.toFixed(5)}, ${center.lng.toFixed(5)}`;
@@ -298,11 +318,40 @@
     function startMovement(){
       if(motionTimer)return;lastMotion=performance.now();motionTimer=setInterval(()=>{const now=performance.now(),dt=Math.min(.08,(now-lastMotion)/1000);lastMotion=now;moveStep(dt)},40);
     }
-    function bindHold(id,key){const el=$(id),down=e=>{e.preventDefault();keys.add(key);el.classList.add("active");startMovement()},up=e=>{e.preventDefault();keys.delete(key);el.classList.remove("active")};el.addEventListener("pointerdown",down);["pointerup","pointercancel","pointerleave"].forEach(name=>el.addEventListener(name,up))}
+    function bindJoystick(id,thumbId,axis){
+      const el=$(id),thumb=el.querySelector(thumbId);
+      let pointer=null,radius=1;
+      const reset=()=>{
+        axis.x=0;axis.y=0;pointer=null;
+        el.style.setProperty("--stick-x","0px");el.style.setProperty("--stick-y","0px");
+      };
+      el.addEventListener("pointerdown",e=>{
+        if(pointer!==null)return;
+        e.preventDefault();pointer=e.pointerId;
+        radius=el.clientWidth/2-thumb.offsetWidth/2;
+        el.setPointerCapture(pointer);
+        update(e);
+        startMovement();
+      });
+      const update=e=>{
+        if(e.pointerId!==pointer)return;
+        const rect=el.getBoundingClientRect();
+        let x=(e.clientX-(rect.left+rect.width/2))/radius;
+        let y=(e.clientY-(rect.top+rect.height/2))/radius;
+        const length=Math.hypot(x,y);
+        if(length>1){x/=length;y/=length}
+        axis.x=x;axis.y=y;
+        el.style.setProperty("--stick-x",`${x*radius}px`);
+        el.style.setProperty("--stick-y",`${y*radius}px`);
+      };
+      el.addEventListener("pointermove",update);
+      ["pointerup","pointercancel","lostpointercapture"].forEach(type=>el.addEventListener(type,e=>{
+        if(e.pointerId===pointer)reset();
+      }));
+    }
 
     function initControls(){
-      $("movement").classList.toggle("visible",movementMode!=="explore");
-      $("movementStatus").textContent="Hold the arrows to walk at real-world speed. Drag across the map to turn and look 360°.";
+      $("movementStatus").textContent="Phone: left joystick moves, right joystick looks. Keyboard: WASD to move, drag to look.";
       const panel=$("panel"),menuButton=$("menuButton");
       function setMenuOpen(open){panel.hidden=!open;panel.classList.toggle("closed",!open);menuButton.setAttribute("aria-expanded",String(open))}
       setMenuOpen(!window.matchMedia("(max-width: 600px)").matches);
@@ -323,7 +372,8 @@
       $("zoomIn").onclick=()=>map.zoomIn();$("zoomOut").onclick=()=>map.zoomOut();
       $("view2d").onclick=()=>map.easeTo({pitch:0,bearing:0,duration:600});$("view3d").onclick=()=>map.easeTo({pitch:82,duration:600});
       $("rotate").onclick=()=>map.easeTo({bearing:map.getBearing()+90,duration:600});
-      bindHold("moveForward","moveForward");bindHold("moveBack","moveBack");bindHold("moveLeft","moveLeft");bindHold("moveRight","moveRight");
+      bindJoystick("moveJoystick",".joystick-thumb",moveAxis);
+      bindJoystick("lookJoystick",".joystick-thumb",lookAxis);
       const lookSurface=$("lookSurface");
       let lookPointer=null,lastLookX=0,lastLookY=0;
       lookSurface.addEventListener("pointerdown",e=>{
@@ -348,7 +398,7 @@
       lookSurface.addEventListener("pointerup",stopLooking);
       lookSurface.addEventListener("pointercancel",stopLooking);
       window.addEventListener("keydown",e=>{const key=e.key.toLowerCase();if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift","c"].includes(key)){if(!["INPUT","SELECT"].includes(document.activeElement.tagName))e.preventDefault();if(key==="shift")runEnabled=true;else if(key==="c")crouchEnabled=!crouchEnabled;else keys.add(key);startMovement()}});
-      window.addEventListener("keyup",e=>{const key=e.key.toLowerCase();keys.delete(key);if(key==="shift")runEnabled=false});window.addEventListener("blur",()=>keys.clear());
+      window.addEventListener("keyup",e=>{const key=e.key.toLowerCase();keys.delete(key);if(key==="shift")runEnabled=false});window.addEventListener("blur",()=>{keys.clear();moveAxis.x=0;moveAxis.y=0;lookAxis.x=0;lookAxis.y=0});
       try{saved=JSON.parse(localStorage.getItem("beamng-saved-places")||"[]");if(!Array.isArray(saved))saved=[]}catch{saved=[]}renderSaved();
     }
     initControls();
