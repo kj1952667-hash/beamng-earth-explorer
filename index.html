@@ -15,7 +15,7 @@
     #topbar{position:absolute;z-index:5;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:auto}
     #brand,#menuButton{pointer-events:auto;background:#111820ed;border:1px solid var(--border);border-radius:9px;padding:11px}#brand{font-weight:bold;letter-spacing:.3px}#menuButton{margin-left:auto}
     #panel{position:absolute;z-index:10;top:62px;bottom:12px;left:10px;width:min(370px,calc(100vw - 20px));padding:13px;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--border);border-radius:12px;transition:transform .2s}
-    #panel.closed{transform:translateX(-115%);pointer-events:none}.section{padding:12px 0;border-bottom:1px solid var(--border)}.section h2{font-size:14px;margin:0 0 9px}.section h2 small{color:var(--green);font-size:10px;font-weight:normal}
+    #panel[hidden]{display:none!important}#panel.closed{transform:translateX(-115%);pointer-events:none}.section{padding:12px 0;border-bottom:1px solid var(--border)}.section h2{font-size:14px;margin:0 0 9px}.section h2 small{color:var(--green);font-size:10px;font-weight:normal}
     .small{color:var(--muted);font-size:12px;line-height:1.45}.status{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}.error{color:#ff8585}.good{color:var(--green)}
     input,select{width:100%;padding:10px;color:white;background:#101820;border:1px solid var(--border);border-radius:8px}.row{display:flex;gap:7px;margin:7px 0}.row>*{flex:1;min-width:0}.primary{background:var(--blue)}
     .readout{padding:8px;margin-top:8px;background:#0d141b;border:1px solid #293847;border-radius:8px;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
@@ -40,6 +40,7 @@
   <div id="weatherTint"></div><div id="seasonTint"></div><div id="nightTint"></div>
   <div id="topbar"><div id="brand">BEAMNG.EARTH</div><button id="menuButton" aria-label="Toggle menu">☰ Menu</button></div>
   <aside id="panel">
+    <div class="row"><button id="closeMenuButton" type="button" aria-label="Close menu">Close menu ✕</button></div>
     <div class="section"><h2>Earth Explorer <small>DATA-DRIVEN PROTOTYPE</small></h2><div class="small">Explore satellite imagery, terrain, roads and building footprints.</div></div>
     <div class="section"><h2>Find a place</h2>
       <form id="searchForm" class="row"><input id="searchInput" aria-label="Search a place" placeholder="Place, address or coordinates"><button class="primary" type="submit">Search</button></form>
@@ -280,9 +281,11 @@
     function bindHold(id,key){const el=$(id),down=e=>{e.preventDefault();keys.add(key);el.classList.add("active");startMovement()},up=e=>{e.preventDefault();keys.delete(key);el.classList.remove("active")};el.addEventListener("pointerdown",down);["pointerup","pointercancel","pointerleave"].forEach(name=>el.addEventListener(name,up))}
 
     function initControls(){
-      if(window.matchMedia("(max-width: 600px)").matches)$("panel").classList.add("closed");
-      $("menuButton").setAttribute("aria-expanded",String(!$("panel").classList.contains("closed")));
-      $("menuButton").onclick=()=>{const closed=$("panel").classList.toggle("closed");$("menuButton").setAttribute("aria-expanded",String(!closed))};
+      const panel=$("panel"),menuButton=$("menuButton");
+      function setMenuOpen(open){panel.hidden=!open;panel.classList.toggle("closed",!open);menuButton.setAttribute("aria-expanded",String(open))}
+      setMenuOpen(!window.matchMedia("(max-width: 600px)").matches);
+      menuButton.addEventListener("click",()=>setMenuOpen(panel.hidden));
+      $("closeMenuButton").addEventListener("click",()=>setMenuOpen(false));
       $("searchForm").addEventListener("submit",searchPlace);$("locate").onclick=locateMe;$("savePlace").onclick=saveCurrentPlace;
       $("coordinateMode").onchange=()=>updateCoordinates();
       $("setEnuOrigin").onclick=()=>{const c=map.getCenter();enuOrigin={lon:c.lng,lat:c.lat,height:terrainHeight(c)};updateCoordinates();status("searchStatus","Local ENU origin set at the current map centre.","good")};
