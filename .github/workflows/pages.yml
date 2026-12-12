@@ -27,6 +27,11 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Download MapLibre assets for same-origin Safari loading
+        run: |
+          mkdir -p /tmp/maplibre-package vendor
+          npm pack maplibre-gl@5.6.2 --pack-destination /tmp/maplibre-package
+          tar -xzf /tmp/maplibre-package/maplibre-gl-5.6.2.tgz --strip-components=2 -C vendor package/dist/maplibre-gl.js package/dist/maplibre-gl.css
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
